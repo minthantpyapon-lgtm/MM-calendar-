@@ -445,4 +445,332 @@ function cal_thamanyo(mm,wd){
 function m2j(my,mm,md){
   let mmt=Math.floor(mm/13); let mmv=mm%13+mmt;
   const yo=cal_my(my);
-  let b=Math.floor(yo.myt/2), c=1-Math.floor((yo.
+   let b=Math.floor(yo.myt/2), c=1-Math.floor((yo.myt+1)/2);
+  mmv+=4-Math.floor((mmv+15)/16)*4+Math.floor((mmv+12)/16);
+  let dd=md+Math.floor(29.544*mmv-29.26)-c*Math.floor((mmv+11)/16)*30+b*Math.floor((mmv+12)/16);
+  const myl=354+(1-c)*30+b; dd+=mmt*myl;
+  return dd+yo.tg1-1;
+}
+
+// Names
+const MM_MONTH_NAME = {0:"ပထမဝါဆို",1:"တန်ခူး",2:"ကဆုန်",3:"နယုန်",4:"ဒုတိယဝါဆို",5:"ဝါခေါင်",6:"တော်သလင်း",7:"သီတင်းကျွတ်",8:"တန်ဆောင်မုန်း",9:"နတ်တော်",10:"ပြာသို",11:"တပို့တွဲ",12:"တပေါင်း"};
+const MM_MONTH_SHORT = {0:"ဝါဆို",1:"တန်ခူး",2:"ကဆုန်",3:"နယုန်",4:"ဝါဆို",5:"ဝါခေါင်",6:"တော်သလင်း",7:"သီတင်းကျွတ်",8:"တန်ဆောင်",9:"နတ်တော်",10:"ပြာသို",11:"တပို့",12:"တပေါင်း"};
+const MOON_PHASE = ["လဆန်း","လပြည့်","လဆုတ်","လကွယ်"];
+const WEEKDAY_MY = ["တနင်္ဂနွေ","တနင်္လာ","အင်္ဂါ","ဗုဒ္ဓဟူး","ကြာသပတေး","သောကြာ","စနေ"];
+const WEEKDAY_EN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTH_G_MY = ["ဇန်နဝါရီ","ဖေဖော်ဝါရီ","မတ်","ဧပြီ","မေ","ဇွန်","ဇူလိုင်","ဩဂုတ်","စက်တင်ဘာ","အောက်တိုဘာ","နိုဝင်ဘာ","ဒီဇင်ဘာ"];
+const MAHABOTE = ["ဘင်္ဂ","အသိတ","ရာဇ","အဓိပတိ","မရဏ","သိကေ","ပုတိ"];
+const NAKHAT = ["ပုဿနိမိတ် (နဂါး)","ပုဿနိမိတ် (နတ်)","ပုဿနိမိတ် (လူ)"];
+
+// Burmese zodiac (ရာသီခွင်) — Gregorian date-range based (12 signs)
+const ZODIAC = [
+  {name:"မကာရရာသီ", en:"Capricorn", sym:"♑", from:[12,22], to:[1,19]},
+  {name:"ကုမ္ဘရာသီ", en:"Aquarius", sym:"♒", from:[1,20], to:[2,18]},
+  {name:"မီနရာသီ", en:"Pisces", sym:"♓", from:[2,19], to:[3,20]},
+  {name:"မေဿရာသီ", en:"Aries", sym:"♈", from:[3,21], to:[4,20]},
+  {name:"ပြိဿရာသီ", en:"Taurus", sym:"♉", from:[4,21], to:[5,20]},
+  {name:"မိထုနရာသီ", en:"Gemini", sym:"♊", from:[5,21], to:[6,21]},
+  {name:"ကရကဋရာသီ", en:"Cancer", sym:"♋", from:[6,22], to:[7,22]},
+  {name:"သိဟ်ရာသီ", en:"Leo", sym:"♌", from:[7,23], to:[8,22]},
+  {name:"ကန်ညာရာသီ", en:"Virgo", sym:"♍", from:[8,23], to:[9,22]},
+  {name:"တူရာသီ", en:"Libra", sym:"♎", from:[9,23], to:[10,22]},
+  {name:"ဗြိစ္ဆာရာသီ", en:"Scorpio", sym:"♏", from:[10,23], to:[11,21]},
+  {name:"ဓနုရာသီ", en:"Sagittarius", sym:"♐", from:[11,22], to:[12,21]},
+];
+function getZodiac(m,d){
+  for(const z of ZODIAC){
+    const [fm,fd]=z.from, [tm,td]=z.to;
+    if(fm<=tm){ if((m>fm||(m===fm&&d>=fd))&&(m<tm||(m===tm&&d<=td))) return z; }
+    else { if((m===fm&&d>=fd)||(m>fm)||(m<tm)||(m===tm&&d<=td)) return z; }
+  }
+  return ZODIAC[0];
+}
+
+// Fixed Gregorian holidays
+const FIXED_HOLIDAYS = {
+  "1-1":"နှစ်သစ်ကူးနေ့ (International New Year)",
+  "1-4":"လွတ်လပ်ရေးနေ့",
+  "2-12":"ပြည်ထောင်စုနေ့",
+  "3-2":"တောင်သူလယ်သမားနေ့",
+  "3-27":"တပ်မတော်နေ့",
+  "5-1":"အလုပ်သမားနေ့",
+  "7-19":"အာဇာနည်နေ့",
+  "12-25":"ခရစ္စမတ်နေ့",
+};
+
+// Lunar-based festivals: key "mm-mp" or "mm-md"
+function getLunarFestival(mm,md,myt){
+  const mp=cal_mp(md,mm,myt);
+  if(mm===2 && mp===1) return {title:"ကဆုန်လပြည့် (ဗုဒ္ဓနေ့)", desc:"မြတ်စွာဘုရား ဖွားမြင်၊ ဓမ္မဆုံးမ ရရှိ၊ ပရိနိဗ္ဗာန်စံခြင်း သုံးပါးလုံး ကျရောက်သည့်နေ့။ ဗောဓိပင်များကို ရေလောင်းလေ့ရှိသည်။"};
+  if((mm===0||mm===4) && mp===1) return {title:"ဝါဆိုလပြည့် (ဓမ္မစကြာနေ့)", desc:"ဗုဒ္ဓဘာသာဝင်များ ဝါဆိုဝင်ကြသည့်နေ့ဖြစ်ပြီး၊ မြတ်စွာဘုရား ဓမ္မစကြာတရားတော်ကို ပထမဆုံး ဟောကြားသည့်နေ့ဟုလည်း ယူဆကြသည်။"};
+  if(mm===7 && mp===1) return {title:"သီတင်းကျွတ်လပြည့်နေ့", desc:"ဝါကျွတ်၍ ဗုဒ္ဓဘာသာ လူထုကြီး မီးထွန်းပွဲ ကျင်းပကြသည့်နေ့။ မိဘကြီးများကို ရှိခိုးဖူးမျှော်ကြသည်။"};
+  if(mm===8 && mp===1) return {title:"တန်ဆောင်တိုင်လပြည့်နေ့", desc:"မီးထွန်းပွဲတော်၊ မထေရ်မကြီးများအား သင်္ကန်းကပ်လှူပွဲနှင့် နေမထွက်မီ ရက်ဝတ်ကန်တော့ပွဲများ ကျင်းပကြသည့်နေ့။"};
+  if(mm===8 && mp===2 && cal_mf(md)===10) return {title:"အမျိုးသားနေ့", desc:"၁၉၂၀ ပြည့်နှစ် တက္ကသိုလ်ကျောင်းသားများ သပိတ်မှောက်ခဲ့သည့် အထိမ်းအမှတ်နေ့။"};
+  if(mm===12 && mp===1) return {title:"တပေါင်းလပြည့်နေ့ (တပေါင်းပွဲတော်)", desc:"နှစ်ချုပ်အလွန် ပေါက်လပြည့်ရက်ဖြစ်ပြီး စေတီပုထိုးများတွင် ပွဲတော်များ ကျင်းပလေ့ရှိသည်။"};
+  if(mm===10 && md===1) return {title:"ကရင်နှစ်သစ်ကူးနေ့", desc:"ကရင်လူမျိုးများ၏ ရိုးရာနှစ်သစ်ကူး ပွဲတော်နေ့။"};
+  return null;
+}
+
+// Thingyan (Myanmar New Year): officially fixed to April 13-16, with
+// New Year's Day (Atat) on April 17, regardless of underlying lunar calc.
+function getThingyan(gm,gd){
+  if(gm!==4) return null;
+  const labels = {
+    13:{title:"သင်္ကြန်အကြို (အတက်နေ့)", desc:"မြန်မာ့ရိုးရာ သင်္ကြန်ပွဲတော် စတင်သည့်နေ့။ ရေသဘင်ပွဲများ၊ ဘာသာရေး ကုသိုလ်ပြုမှုများ ပြုလုပ်ကြသည်။"},
+    14:{title:"သင်္ကြန်အကျနေ့", desc:"နှစ်ဟောင်း ကုန်ဆုံးသည့်နေ့ဟု ယူဆကြပြီး ရေသဘင်ပွဲတော် အပျော်တမျှ ကျင်းပကြသည့် ရက်များအနက် တစ်ရက်။"},
+    15:{title:"သင်္ကြန်အကြတ်နေ့", desc:"နှစ်ဟောင်းနှင့် နှစ်သစ်ကြား အကူးအပြောင်း ကာလအတွင်း ရေသဘင်ပွဲတော် ကျင်းပသည့်နေ့။"},
+    16:{title:"သင်္ကြန်အကြတ်နေ့", desc:"ရေသဘင်ပွဲတော် နောက်ဆုံးရက်များအနက် တစ်ရက်။ နေ့ရက်အရေအတွက်မှာ နှစ်အလိုက် အနည်းငယ် ကွာခြားနိုင်သည်။"},
+    17:{title:"မြန်မာနှစ်သစ်ကူးနေ့ (သင်္ကြန်အတက်)", desc:"မြန်မာ့ရိုးရာ နှစ်သစ်ကူးနေ့။ ဘုရားဖူး၊ အလှူဒါန ပြုလုပ်ခြင်း၊ မိဘအသက်ကြီးသူများကို ရေသဘင်ပေးခြင်းများ ပြုလုပ်ကြသည်။"},
+  };
+  return labels[gd] || null;
+}
+
+function getFestival(mm,md,myt,jdn,gy,gm,gd){
+  const th = getThingyan(gm,gd);
+  if(th) return th;
+  const key = gm+"-"+gd;
+  if(FIXED_HOLIDAYS[key]) return {title:FIXED_HOLIDAYS[key], desc:"နိုင်ငံတော်က သတ်မှတ်ထားသော အများပြည်သူ အားလပ်ရက်။"};
+  const lf = getLunarFestival(mm,md,myt);
+  if(lf) return lf;
+  return null;
+}
+
+// ===================== UI logic =====================
+const dayGrid=document.getElementById('dayGrid');
+const navGreg=document.getElementById('navGreg');
+const navMyn=document.getElementById('navMyn');
+const navTitle=document.getElementById('navTitle');
+const detail=document.getElementById('detail');
+const jumpPanel=document.getElementById('jumpPanel');
+const jumpMonth=document.getElementById('jumpMonth');
+const jumpYear=document.getElementById('jumpYear');
+const themeToggle=document.getElementById('themeToggle');
+const searchPanel=document.getElementById('searchPanel');
+const searchToggle=document.getElementById('searchToggle');
+const searchDate=document.getElementById('searchDate');
+
+const now=new Date();
+let viewY=now.getFullYear(), viewM=now.getMonth()+1; // 1-12
+let selJdn=null;
+let darkMode=false;
+
+// Populate jump-to selects: months + a wide year range (1900-2100), so
+// navigating between any years (e.g. 2000 -> 2026 and beyond) is instant.
+MONTH_G_MY.forEach((name,i)=>{
+  const o=document.createElement('option'); o.value=i+1; o.textContent=name;
+  jumpMonth.appendChild(o);
+});
+for(let y=1900;y<=2100;y++){
+  const o=document.createElement('option'); o.value=y; o.textContent=y;
+  jumpYear.appendChild(o);
+}
+
+function jdnFor(y,m,d){ return Math.round(w2j(y,m,d,12,0,0,1)); }
+function shortMonth(mm){ return MM_MONTH_SHORT[mm]; }
+
+function render(){
+  navGreg.textContent = MONTH_G_MY[viewM-1]+" "+viewY;
+  const midJdn = jdnFor(viewY,viewM,15);
+  const midMy = j2m(midJdn);
+  navMyn.textContent = MM_MONTH_NAME[midMy.mm]+" "+midMy.my+" ခု";
+  jumpMonth.value = viewM;
+  jumpYear.value = viewY;
+
+  dayGrid.innerHTML='';
+  const firstDow = new Date(viewY,viewM-1,1).getDay();
+  const daysInMonth = new Date(viewY,viewM,0).getDate();
+
+  for(let i=0;i<firstDow;i++){
+    const e=document.createElement('div');
+    e.className='day-cell empty';
+    dayGrid.appendChild(e);
+  }
+  const todayJdn = jdnFor(now.getFullYear(),now.getMonth()+1,now.getDate());
+
+  for(let d=1; d<=daysInMonth; d++){
+    const jdn = jdnFor(viewY,viewM,d);
+    const dow = new Date(viewY,viewM-1,d).getDay();
+    const my = j2m(jdn);
+    const cell=document.createElement('div');
+    cell.className='day-cell';
+    if(dow===0) cell.classList.add('sun');
+    if(dow===6) cell.classList.add('sat');
+    if(jdn===todayJdn) cell.classList.add('today');
+    if(jdn===selJdn) cell.classList.add('selected');
+
+    const g=document.createElement('div'); g.className='g-num'; g.textContent=d;
+    const mtxt=document.createElement('div'); mtxt.className='m-num';
+    mtxt.textContent = my.md + " " + shortMonth(my.mm);
+    cell.appendChild(g); cell.appendChild(mtxt);
+
+    const fest = getFestival(my.mm,my.md,my.myt,jdn,viewY,viewM,d);
+    const sab = cal_sabbath(my.md,my.mm,my.myt);
+    if(fest || sab){
+      const dr=document.createElement('div'); dr.className='dot-row';
+      if(fest){ const dot=document.createElement('div'); dot.className='dot fest'; dr.appendChild(dot); }
+      if(sab===1){ const dot=document.createElement('div'); dot.className='dot sab'; dr.appendChild(dot); }
+      cell.appendChild(dr);
+    }
+
+    cell.addEventListener('click', ()=>{
+      selJdn = jdn;
+      document.querySelectorAll('.day-cell.selected').forEach(el=>el.classList.remove('selected'));
+      cell.classList.add('selected');
+      showDetail(jdn);
+    });
+
+    dayGrid.appendChild(cell);
+  }
+}
+
+function showDetail(jdn){
+  const g = j2w(jdn);
+  const wd = ((Math.round(jdn)+1)%7+7)%7; // 0=Sun
+  const my = j2m(jdn);
+  const mp = cal_mp(my.md,my.mm,my.myt);
+  const mf = cal_mf(my.md);
+  const sab = cal_sabbath(my.md,my.mm,my.myt);
+  const yatyaza = cal_yatyaza(my.mm,wd);
+  const pyathada = cal_pyathada(my.mm,wd);
+  const mahabote = cal_mahabote(my.my,wd);
+  const nakhat = cal_nakhat(my.my);
+  const thamanyo = cal_thamanyo(my.mm,wd);
+  const zod = getZodiac(g.m,g.d);
+  const fest = getFestival(my.mm,my.md,my.myt,jdn,g.y,g.m,g.d);
+
+  let mmDateStr = MOON_PHASE[mp] + " " + (mp===1||mp===3 ? "" : mf + " ရက်") + " " + MM_MONTH_NAME[my.mm];
+  mmDateStr = mmDateStr.replace(/\s+/g,' ').trim();
+
+  let html = `
+    <div class="detail-head">
+      <div class="dh-g">${g.d} ${MONTH_G_MY[g.m-1]} ${g.y}</div>
+      <div class="dh-w">${WEEKDAY_MY[wd]} · ${WEEKDAY_EN[wd]}</div>
+    </div>
+    <div class="detail-body">
+      <div class="mm-date">${mmDateStr}</div>
+      <div class="mm-year">မြန်မာနှစ် ${my.my} ခု${my.myt?" (ဝါငယ်/ဝါကြီးနှစ်)":""}</div>
+      <div class="row"><span class="label">မြန်မာလ</span><span class="val">${MM_MONTH_NAME[my.mm]}</span></div>
+      <div class="row"><span class="label">လရက်</span><span class="val">${my.md}${sab? '<span class="badge">'+(sab===1?'ဥပုသ်နေ့':'အဖိတ်')+'</span>':''}</span></div>
+      <div class="row"><span class="label">မဟာဘုတ်</span><span class="val">${MAHABOTE[mahabote]}</span></div>
+      <div class="row"><span class="label">နက္ခတ်</span><span class="val">${NAKHAT[nakhat]}</span></div>
+      <div class="astro-tags">
+        ${thamanyo? '<span class="astro-tag">သမားညို</span>':''}
+        ${yatyaza? '<span class="astro-tag">ရက်ရာဇာ</span>':''}
+        ${pyathada===1? '<span class="astro-tag">ပြဿဒါး</span>':''}
+        ${pyathada===2? '<span class="astro-tag">အဖြတ်ပြဿဒါး</span>':''}
+      </div>
+      ${fest? `<div class="fest-box"><div class="fest-title">🏮 ${fest.title}</div><div class="fest-desc">${fest.desc}</div></div>` : ''}
+      <div class="zodiac-box">
+        <div class="zodiac-symbol">${zod.sym}</div>
+        <div>
+          <div class="zodiac-name">${zod.name}</div>
+          <div class="zodiac-en">${zod.en}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  detail.innerHTML = html;
+}
+
+function goToMonth(y,m){
+  viewY = y; viewM = m;
+  render();
+}
+
+document.getElementById('prevBtn').addEventListener('click', ()=>{
+  viewM--; if(viewM<1){ viewM=12; viewY--; }
+  render();
+});
+document.getElementById('nextBtn').addEventListener('click', ()=>{
+  viewM++; if(viewM>12){ viewM=1; viewY++; }
+  render();
+});
+// Jump to and select any given Julian day number: switches the visible
+// month if needed, highlights the cell, and opens its detail card.
+function selectDay(jdn){
+  const g = j2w(jdn);
+  viewY = g.y; viewM = g.m;
+  selJdn = jdn;
+  render(); // render() reads selJdn and marks the matching cell .selected
+  showDetail(jdn);
+}
+
+document.getElementById('todayBtn').addEventListener('click', ()=>{
+  const todayJdn = jdnFor(now.getFullYear(),now.getMonth()+1,now.getDate());
+  selectDay(todayJdn);
+});
+
+// Tap the month/year title to open a quick year+month jump panel — makes
+// moving from e.g. year 2000 up to 2026 (or any year) instant instead of
+// clicking prev/next hundreds of times.
+navTitle.addEventListener('click', (e)=>{
+  if(e.target.id==='todayBtn') return;
+  jumpPanel.classList.toggle('open');
+});
+document.getElementById('jumpGo').addEventListener('click', ()=>{
+  goToMonth(parseInt(jumpYear.value,10), parseInt(jumpMonth.value,10));
+  jumpPanel.classList.remove('open');
+});
+
+// Search: type a date as dd/mm/yyyy on the numeric keypad (auto-inserts
+// the slashes as you type) and it jumps straight there — no dropdowns,
+// no native date-picker taps needed.
+searchToggle.addEventListener('click', ()=>{
+  jumpPanel.classList.remove('open');
+  searchPanel.classList.toggle('open');
+  if(searchPanel.classList.contains('open')){ searchDate.focus(); searchDate.select(); }
+});
+searchDate.addEventListener('input', ()=>{
+  let digits = searchDate.value.replace(/\D/g,'').slice(0,8);
+  let out = digits;
+  if(digits.length>4) out = digits.slice(0,2)+'/'+digits.slice(2,4)+'/'+digits.slice(4);
+  else if(digits.length>2) out = digits.slice(0,2)+'/'+digits.slice(2);
+  searchDate.value = out;
+  searchDate.classList.remove('err');
+  if(digits.length===8) runSearch(); // auto-jump once a full date is typed
+});
+function parseSearchDate(){
+  const m = searchDate.value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(!m) return null;
+  const dd=parseInt(m[1],10), mm=parseInt(m[2],10), yyyy=parseInt(m[3],10);
+  if(mm<1||mm>12) return null;
+  const dim = new Date(yyyy,mm,0).getDate();
+  if(dd<1||dd>dim) return null;
+  return {y:yyyy,m:mm,d:dd};
+}
+function runSearch(){
+  const parsed = parseSearchDate();
+  if(!parsed){ searchDate.classList.add('err'); return; }
+  const jdn = jdnFor(parsed.y,parsed.m,parsed.d);
+  selectDay(jdn);
+  searchPanel.classList.remove('open');
+}
+document.getElementById('searchGo').addEventListener('click', runSearch);
+searchDate.addEventListener('keydown', (e)=>{ if(e.key==='Enter') runSearch(); });
+// close the jump panel when opening it via nav title, and vice versa
+navTitle.addEventListener('click', ()=>{ searchPanel.classList.remove('open'); });
+
+// Dark mode toggle (in-memory only; no persistence storage is used)
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  themeToggle.textContent = darkMode ? '☀️' : '🌙';
+}
+themeToggle.addEventListener('click', ()=>{
+  darkMode = !darkMode;
+  applyTheme();
+});
+// Respect system preference as the initial default
+if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches){
+  darkMode = true;
+}
+applyTheme();
+
+// Init
+const initJdn = jdnFor(now.getFullYear(),now.getMonth()+1,now.getDate());
+selJdn = initJdn;
+render();
+showDetail(initJdn);
+searchDate.value = String(now.getDate()).padStart(2,'0')+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+now.getFullYear();
+</script>
+</body>
+</html>
