@@ -445,7 +445,7 @@ function cal_thamanyo(mm,wd){
 function m2j(my,mm,md){
   let mmt=Math.floor(mm/13); let mmv=mm%13+mmt;
   const yo=cal_my(my);
-   let b=Math.floor(yo.myt/2), c=1-Math.floor((yo.myt+1)/2);
+  let b=Math.floor(yo.myt/2), c=1-Math.floor((yo.myt+1)/2);
   mmv+=4-Math.floor((mmv+15)/16)*4+Math.floor((mmv+12)/16);
   let dd=md+Math.floor(29.544*mmv-29.26)-c*Math.floor((mmv+11)/16)*30+b*Math.floor((mmv+12)/16);
   const myl=354+(1-c)*30+b; dd+=mmt*myl;
@@ -600,7 +600,13 @@ function render(){
 
     const g=document.createElement('div'); g.className='g-num'; g.textContent=d;
     const mtxt=document.createElement('div'); mtxt.className='m-num';
-    mtxt.textContent = my.md + " " + shortMonth(my.mm);
+    // Show the traditional waxing/waning day count (max 15), not the raw
+    // 1-30 day-of-month value: full moon / new moon get their own symbol.
+    const mpCell = cal_mp(my.md,my.mm,my.myt);
+    const mfCell = cal_mf(my.md);
+    if(mpCell===1) mtxt.textContent = "လပြည့်";
+    else if(mpCell===3) mtxt.textContent = "လကွယ်";
+    else mtxt.textContent = mfCell + (mpCell===2?"ဆုတ်":"ဆန်");
     cell.appendChild(g); cell.appendChild(mtxt);
 
     const fest = getFestival(my.mm,my.md,my.myt,jdn,viewY,viewM,d);
